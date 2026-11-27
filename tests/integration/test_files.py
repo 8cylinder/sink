@@ -69,7 +69,11 @@ def test_file_put_and_pull(live_project) -> None:
 
 
 def test_directory_put_honors_exclusions(live_project) -> None:
-    project = live_project()
+    # .env is excluded automatically as secret material, so use a configured
+    # path to prove user exclusions still reach rsync.
+    project = live_project(
+        project_overrides={"exclude": [".git", ".env", "storage/logs"]}
+    )
     excluded = project.path / "project" / "storage" / "logs" / "app.log"
     excluded.parent.mkdir(parents=True)
     excluded.write_text("do not upload\n")
