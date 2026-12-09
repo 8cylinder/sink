@@ -70,14 +70,14 @@ def _config_callback(
 def _completions_callback(
     ctx: click.Context, _param: click.Parameter, value: bool
 ) -> None:
-    """Install static bash completions and exit."""
+    """Install bash completions and exit."""
     if not value or ctx.resilient_parsing:
         return
     path = install_bash_completion(cli, "sink", _version())
     click.echo(str(path))
     click.echo(
         f"To use it in this shell:\n  source {path}\n"
-        "Server names are not completed; type them manually.",
+        "Server names complete from the nearest sink.yaml at tab time.",
         err=True,
     )
     ctx.exit()
@@ -133,7 +133,7 @@ def _completions_callback(
     is_eager=True,
     expose_value=False,
     callback=_completions_callback,
-    help="Write static bash completions and print their path.",
+    help="Write bash completions and print their path.",
 )
 @click.version_option(package_name="sink", prog_name="sink")
 @click.pass_context
@@ -179,6 +179,7 @@ def main() -> int:
 from sink.cli import (  # noqa: E402, F401
     action,
     check,
+    complete,
     db,
     diff,
     file,

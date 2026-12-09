@@ -90,8 +90,19 @@
   `-qq`. Use `--allow-failures` for the old exit-0 behavior. `--json` emits a
   machine-readable probe summary.
 
+### Added
+
+- Bash completion now offers configured server names for `db`, `file`,
+  `diff`, `ssh`, and `check` by querying the installed `sink` at tab time. A
+  hidden `sink completions servers` command supplies the names and stays
+  quiet outside a project.
+
 ### Fixed
 
+- Bash completion counts positional arguments correctly for subcommands, so
+  `db` and `file` offer `put`/`pull`, `db`'s SQL-GZ and `file`/`diff`
+  filenames complete at the right position, and options placed before
+  arguments no longer shift completion.
 - `db pull --tag` accepts only one filename component. Values such as
   `../../../escape` are rejected instead of writing outside `pulls_dir`.
 - `db put` honors `warn: yes` and asks before overwriting a database on the

@@ -5,12 +5,13 @@ from pathlib import Path
 import click
 
 from sink.cli import CONTEXT_SETTINGS, AppCommand, cli
+from sink.params import ServerName
 from sink.rsync import Transfer
 from sink.runtime import Runtime
 
 
 @cli.command("diff", context_settings=CONTEXT_SETTINGS, cls=AppCommand)
-@click.argument("server")
+@click.argument("server", type=ServerName())
 @click.argument("filename", type=click.Path(exists=True), required=False)
 @click.option(
     "--ignore-whitespace", "-i", is_flag=True, help="Ignore whitespace in diff."

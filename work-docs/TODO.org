@@ -32,11 +32,6 @@ Completed items and decisions live in MODERNIZE.plan.org and git history.
          deferred schema v2 work (D6).
    - [ ] =db pull= / =db push= use =databases[0]=.  Add a way to select an
          entry by username or index when several are configured.
-** TODO Restore server-name tab completion
-   Static completion intentionally omits project server names (D3).
-   Restoring it requires a =shell_complete= callback plus either a fully
-   dynamic Click script or a hybrid static script that queries =sink= for
-   server-name positions.
 ** TODO Enable tab completion on macOS/zsh
    =--completions= currently installs a bash-only script.  Bash 4.4 or
    newer is required.

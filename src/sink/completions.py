@@ -1,7 +1,7 @@
-"""Static bash completion generation.
+"""Bash completion generation.
 
-The generated script contains only command/option metadata; it never runs
-Python or the app at tab-press time.
+The script embeds command and option metadata and only asks the installed
+``sink`` for project server names when completing a server argument.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import click
+
+from sink.params import ServerName
 
 
 def _commands(
@@ -50,45 +52,56 @@ def _context(command: click.Command, path: tuple[str, ...]) -> click.Context:
 
 def _option_data(
     command: click.Command, path: tuple[str, ...]
-) -> tuple[list[str], dict[str, list[str]], bool]:
-    """Collect option names and choice values for one command."""
+) -> tuple[list[str], dict[str, list[str]], set[str]]:
+    """Collect option names, choice values, and value-taking options."""
     ctx = _context(command, path)
     options: list[str] = []
     choices: dict[str, list[str]] = {}
+    value_options: set[str] = set()
     for parameter in command.get_params(ctx):
         if not isinstance(parameter, click.Option) or parameter.hidden:
             continue
         names = [*parameter.opts, *parameter.secondary_opts]
         options.extend(names)
+        # Count options (e.g. -q) are not flags in Click but take no value,
+        # so check ``count`` as well as ``is_flag``.
+        if not parameter.is_flag and not parameter.count:
+            value_options.update(names)
         parameter_type = parameter.type
         if isinstance(parameter_type, click.Choice):
             for name in names:
                 choices[name] = list(parameter_type.choices)
-    return options, choices, False
+    return options, choices, value_options
 
 
 def _argument_data(
     command: click.Command, path: tuple[str, ...]
-) -> tuple[dict[int, list[str]], set[int]]:
-    """Collect positional choices and path positions."""
+) -> tuple[dict[int, list[str]], set[int], set[int], set[int]]:
+    """Collect positional choices, paths, server names, and variadics."""
     ctx = _context(command, path)
     choices: dict[int, list[str]] = {}
     paths: set[int] = set()
+    servers: set[int] = set()
+    variadic: set[int] = set()
     index = 0
     for parameter in command.get_params(ctx):
         if not isinstance(parameter, click.Argument):
             continue
         parameter_type = parameter.type
+        if isinstance(parameter_type, ServerName):
+            servers.add(index)
+        if parameter.nargs == -1:
+            variadic.add(index)
         if isinstance(parameter_type, click.Choice):
             choices[index] = list(parameter_type.choices)
         elif isinstance(parameter_type, (click.Path, click.File)):
             paths.add(index)
         index += 1
-    return choices, paths
+    return choices, paths, servers, variadic
 
 
 def generate_bash(group: click.Group, prog_name: str, version: str) -> str:
-    """Return the complete static bash completion script."""
+    """Return the complete bash completion script."""
     commands = _commands(group)
     groups = {
         " ".join(path): command
@@ -116,6 +129,7 @@ def generate_bash(group: click.Group, prog_name: str, version: str) -> str:
         "--help",
         "--version",
         "--config",
+        "--config-file",
         "--completions",
         "--color",
         "-q",
@@ -137,14 +151,20 @@ def generate_bash(group: click.Group, prog_name: str, version: str) -> str:
                 "        COMPREPLY=( $(compgen -W 'auto always never' -- \"$cur\") )",
                 "        return",
                 "      fi",
+                '      if [[ "$prev" == --config-file ]]; then',
+                "        _sink_files",
+                "        return",
+                "      fi",
                 "      ;;",
             ]
         )
     )
     for path, command in commands:
         name = " ".join(path)
-        options, choices, _ = _option_data(command, path)
-        arg_choices, arg_paths = _argument_data(command, path)
+        options, choices, value_options = _option_data(command, path)
+        arg_choices, arg_paths, arg_servers, arg_variadic = _argument_data(
+            command, path
+        )
         # Add root-only machine options to the root command.
         if not path:
             options.extend(
@@ -177,8 +197,29 @@ def generate_bash(group: click.Group, prog_name: str, version: str) -> str:
             )
             branch.append("        return")
             branch.append("      fi")
+        has_args = bool(arg_choices or arg_paths or arg_servers)
+        if has_args:
+            branch.append("      local argpos=0")
+            branch.append("      for ((i=cmd_end+1; i<cword; i++)); do")
+            branch.append('        word="${COMP_WORDS[i]}"')
+            branch.append('        case "$word" in')
+            branch.append("          --*=*) continue ;;")
+            branch.append("          -*)")
+            if value_options:
+                pattern = "|".join(
+                    shlex.quote(value) for value in sorted(value_options)
+                )
+                branch.append(
+                    f'            case "$word" in {pattern}) i=$((i+1)) ;; esac'
+                )
+            branch.append("            continue ;;")
+            branch.append("        esac")
+            branch.append("        argpos=$((argpos+1))")
+            branch.append("      done")
         for index, values in arg_choices.items():
-            branch.append(f"      if (( cword == {index + 1} )); then")
+            branch.append(
+                f'      if [[ "$cur" != -* ]] && (( argpos == {index} )); then'
+            )
             branch.append(
                 f"        COMPREPLY=( $(compgen -W "
                 f'{shlex.quote(_shell_words(values))} -- "$cur") )'
@@ -186,9 +227,25 @@ def generate_bash(group: click.Group, prog_name: str, version: str) -> str:
             branch.append("        return")
             branch.append("      fi")
         for index in sorted(arg_paths):
-            branch.append(f"      if (( cword == {index + 1} )); then")
+            branch.append(
+                f'      if [[ "$cur" != -* ]] && (( argpos == {index} )); then'
+            )
             branch.append("        _sink_files")
             branch.append("        return")
+            branch.append("      fi")
+        for index in sorted(arg_servers):
+            operator = ">=" if index in arg_variadic else "=="
+            branch.append(
+                f'      if [[ "$cur" != -* ]] && (( argpos {operator} {index} )); then'
+            )
+            branch.append("        local servers")
+            branch.append('        servers="$(_sink_servers)"')
+            branch.append('        if [[ -n "$servers" ]]; then')
+            branch.append(
+                '          COMPREPLY=( $(compgen -W "$servers" -- "$cur") )'
+            )
+            branch.append("          return")
+            branch.append("        fi")
             branch.append("      fi")
         branch.append("      ;;")
         branches.append("\n".join(branch))
@@ -198,9 +255,9 @@ def generate_bash(group: click.Group, prog_name: str, version: str) -> str:
     # against the already-populated "parent child" path.
     command_cases = "\n".join(
         (
-            f'        " {name}") cmd={shlex.quote(name)} ;;'
+            f'        " {name}") cmd={shlex.quote(name)} cmd_end=$i ;;'
             if " " not in name
-            else f"        {shlex.quote(name)}) cmd={shlex.quote(name)} ;;"
+            else f"        {shlex.quote(name)}) cmd={shlex.quote(name)} cmd_end=$i ;;"
         )
         for name in sorted(all_paths)
         if name
@@ -223,6 +280,20 @@ _sink_files() {{
   fi
 }}
 
+# Ask sink for the current project's server names.  Keep any explicit
+# --config-file so completion works from a directory outside the project.
+_sink_servers() {{
+  local prog="${{COMP_WORDS[0]}}" cfg=() i word
+  for ((i=1; i<cword-1; i++)); do
+    word="${{COMP_WORDS[i]}}"
+    case "$word" in
+      --config-file=*) cfg=(--config-file "${{word#*=}}") ;;
+      --config-file) cfg=(--config-file "${{COMP_WORDS[i+1]}}") ;;
+    esac
+  done
+  "$prog" "${{cfg[@]}}" completions servers 2>/dev/null
+}}
+
 _{prog_name}_complete() {{
   local cur prev words cword
   if declare -F _init_completion >/dev/null; then
@@ -237,7 +308,7 @@ _{prog_name}_complete() {{
     cur="${{cur#*=}}"
   fi
 
-  local cmd="" i word
+  local cmd="" cmd_end=0 i word
   for ((i=1; i<cword; i++)); do
     word="${{COMP_WORDS[i]}}"
     case "$word" in

@@ -3,12 +3,13 @@
 import click
 
 from sink.cli import CONTEXT_SETTINGS, AppCommand, cli
+from sink.params import ServerName
 from sink.runtime import Runtime
 from sink.ssh import SSH
 
 
 @cli.command(context_settings=CONTEXT_SETTINGS, cls=AppCommand)
-@click.argument("server")
+@click.argument("server", type=ServerName())
 @click.argument("user", required=False)
 @click.option(
     "--real", "-r", is_flag=True, help="Open an interactive ssh session."

@@ -12,8 +12,7 @@ Options:
   --color [auto|always|never]  Color output: auto, always, or never.
   --config                     Print the discovered sink.yaml path and exit.
   --config-file FILE           Load this sink.yaml instead of discovering one.
-  --completions                Write static bash completions and print their
-                               path.
+  --completions                Write bash completions and print their path.
   --version                    Show the version and exit.
   -h, --help                   Show this message and exit.
 

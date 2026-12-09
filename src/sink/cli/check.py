@@ -7,12 +7,13 @@ import click
 
 from sink.check import TestConfig
 from sink.cli import CONTEXT_SETTINGS, AppCommand, cli
+from sink.params import ServerName
 from sink.runtime import Runtime, config_trust
 from sink.ui import ui
 
 
 @cli.command(context_settings=CONTEXT_SETTINGS, cls=AppCommand)
-@click.argument("server-names", nargs=-1)
+@click.argument("server-names", nargs=-1, type=ServerName())
 @click.option("--required", "-R", is_flag=True)
 @click.option(
     "--insecure", is_flag=True, help="Do not verify TLS certificates."

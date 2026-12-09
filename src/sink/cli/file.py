@@ -6,6 +6,7 @@ import click
 
 from sink.cli import CONTEXT_SETTINGS, AppCommand, cli
 from sink.config.models import Action, Server
+from sink.params import ServerName
 from sink.rsync import Transfer
 from sink.runtime import Runtime
 from sink.ui import ui
@@ -34,7 +35,7 @@ def _resolve_target(
 
 @cli.command("file", context_settings=CONTEXT_SETTINGS, cls=AppCommand)
 @click.argument("action", type=click.Choice(FILE_ACTIONS))
-@click.argument("server", required=False)
+@click.argument("server", type=ServerName(), required=False)
 @click.argument("filename", type=click.Path(), required=False)
 @click.option("--real", "-r", is_flag=True)
 @click.option("--silent", is_flag=True, help="Deprecated alias for -qq.")

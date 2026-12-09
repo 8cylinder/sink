@@ -84,7 +84,7 @@ def test_config_prints_the_discovered_path(project_factory) -> None:
     assert "\x1b[" not in result.output
 
 
-def test_completions_writes_a_static_script(project_factory) -> None:
+def test_completions_writes_a_script(project_factory) -> None:
     project = project_factory()
     result = project.invoke("--completions")
 
@@ -95,6 +95,29 @@ def test_completions_writes_a_static_script(project_factory) -> None:
     assert printed.is_file()
     assert "source " in result.stderr
     assert "\x1b[" not in result.stdout
+
+
+def test_completions_servers_lists_configured_names(project_factory) -> None:
+    project = project_factory(extra_servers={"prod": {"root": "/var/www/prod"}})
+    result = project.invoke("completions", "servers")
+
+    assert result.exit_code == 0, combined(result)
+    assert result.output.splitlines() == ["dev", "prod"]
+
+
+def test_completions_servers_outside_a_project_is_quiet() -> None:
+    result = CliRunner().invoke(sink, ["completions", "servers"])
+
+    assert result.exit_code == 0
+    assert result.output == ""
+
+
+def test_completions_support_is_hidden_from_help() -> None:
+    result = CliRunner().invoke(sink, ["--help"])
+
+    assert result.exit_code == 0
+    assert "Completion support" not in result.output
+    assert "\n  completions " not in result.output
 
 
 def test_color_never_is_accepted_and_plain(project_factory) -> None:

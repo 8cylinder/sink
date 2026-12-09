@@ -51,8 +51,9 @@ source "$(sink --completions)"
 ```
 
 The generated bash script contains commands, options, choices, and paths.
-It does not complete project server names; type those manually. Bash 4.4 or
-newer is required.
+Server-name positions in `db`, `file`, `diff`, `ssh`, and `check` ask the
+installed `sink` for the current project's server names at tab time; other
+positions never run the app. Bash 4.4 or newer is required.
 
 ## License
 

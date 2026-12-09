@@ -29,7 +29,7 @@
 - `src/sink/runtime.py` — lazy config, cwd, and output flags.
 - `src/sink/shell.py`, `credentials.py` — argv execution and out-of-band database credentials.
 - `src/sink/rsync.py`, `db.py`, `ssh.py`, `check.py`, `actions.py`, `applications.py` — per-feature logic.
-- `src/sink/ui.py`, `completions.py`, `logging.py` — Rich output, static completions, and diagnostics.
+- `src/sink/ui.py`, `completions.py`, `params.py`, `logging.py` — Rich output, bash completion generation, shared parameter types, and diagnostics.
 - Every Python file has a module docstring; classes/functions are documented and tricky control flow is commented. `tests/test_docstrings.py` enforces this.
 - `src/sink/__main__.py` — `python -m sink`.
 - `docs/` — Sphinx/MyST HTML docs and the generated man page; `make docs`, `make man`.

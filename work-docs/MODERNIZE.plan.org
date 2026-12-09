@@ -94,6 +94,11 @@ stage's exit criteria are met, except where noted as parallelizable.
 | D11 | Deploy workflow            | Removed entirely; obsolete workflow, drop deploy,       |
 |     |                            | =deploy.py=, =cli/deploy.py=, =coolname=, and its tests       |
 
+*Revisited 2026-12-09:* D3 was partially reversed.  The script remains
+static for commands, options, choices, and paths, but server-name positions
+in =db=, =file=, =diff=, =ssh=, and =check= query the installed =sink= at
+tab time via the hidden =sink completions servers= command.
+
 ** Decisions still open
 None.  All structural decisions are closed; remaining choices are ordinary
 implementation details inside the stages.

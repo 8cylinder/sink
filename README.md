@@ -202,7 +202,7 @@ Use `--real`/`-r` to execute. The command is printed in both modes.
 - `--silent` is an alias for `-qq`.
 - `--color auto|always|never` controls ANSI output.
 - `--config` prints the discovered absolute `sink.yaml` path.
-- `--completions` writes a static bash completion script and prints its path.
+- `--completions` writes a bash completion script and prints its path.
 - `-v/--verbose` enables diagnostics.
 
 `sink info` redacts passwords, tokens, notes, and free-form credential keys
@@ -241,9 +241,11 @@ sink --completions
 source "$(sink --completions)"
 ```
 
-The script completes commands, options, choices, and file paths. Project
-server names are not completed because the script is static; type them
-manually. `make install` regenerates it after installing the command; rerun
+The script completes commands, options, choices, and file paths. Server-name
+positions in `db`, `file`, `diff`, `ssh`, and `check` query the installed
+`sink` at tab time for the current project's servers, so they follow the
+nearest `sink.yaml`; no command runs for other positions. `make install`
+regenerates the script after installing the command; rerun
 `sink --completions` after changing commands or options.
 
 ## Documentation
