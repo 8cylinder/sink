@@ -36,11 +36,15 @@ uv sync --all-groups
 uv run sink -h
 ```
 
-Install the command for your user:
+Install the command for your user, along with bash completions and the man
+page:
 
 ```console
-uv tool install --editable .
+make install
 ```
+
+`make install-completions` regenerates only the completion script, and
+`make install-man` installs only the man page.
 
 Build the wheel and sdist:
 
@@ -239,7 +243,8 @@ source "$(sink --completions)"
 
 The script completes commands, options, choices, and file paths. Project
 server names are not completed because the script is static; type them
-manually. Regenerate after changing commands or options.
+manually. `make install` regenerates it after installing the command; rerun
+`sink --completions` after changing commands or options.
 
 ## Documentation
 

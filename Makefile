@@ -7,7 +7,7 @@ UBUNTU_LATEST ?= 26.04
 UBUNTU_VERSIONS ?= $(UBUNTU_OLDEST) $(UBUNTU_LATEST)
 SINK_TEST_UBUNTU ?= $(UBUNTU_LATEST)
 
-.PHONY: help sync hooks fmt fmt-check lint lint-check type arch test integration integration-oldest integration-matrix integration-down secrets docs docs-serve man install-man check ci ci-full build install uninstall upgrade clean
+.PHONY: help sync hooks fmt fmt-check lint lint-check type arch test integration integration-oldest integration-matrix integration-down secrets docs docs-serve man install-man install-completions check ci ci-full build install uninstall upgrade clean
 
 help:  ## Show this help
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target>\n\nTargets:\n"} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -87,8 +87,12 @@ ci-full:  ## Run CI checks plus the Docker integration matrix
 build:  ## Build the wheel and sdist
 	uv build
 
-install:  ## Install the app
+install-completions:  ## Generate and install bash completions
+	uv run sink --completions
+
+install:  ## Install the app, bash completions, and man page
 	uv tool install --editable --force .
+	$(MAKE) install-completions install-man
 
 uninstall:  ## Remove the installed tool
 	uv tool uninstall sink

@@ -19,7 +19,7 @@ safety
 git clone git@github.com:8cylinder/sink.git
 cd sink
 uv sync --all-groups
-uv tool install --editable .
+make install
 sink misc init > sink.yaml
 sink -h
 ```

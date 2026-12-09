@@ -46,8 +46,10 @@ make docs
 make man
 ```
 
-`make install-man` installs the generated `sink.1` under
-`$XDG_DATA_HOME/man/man1` or `~/.local/share/man/man1`.
+`make install` installs the command, generates and installs bash completions,
+and installs the generated `sink.1` man page. `make install-completions`
+regenerates only the completion script. `make install-man` installs the man
+page under `$XDG_DATA_HOME/man/man1` or `~/.local/share/man/man1`.
 
 Source layout:
 
