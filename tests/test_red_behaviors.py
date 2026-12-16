@@ -1,0 +1,119 @@
+"""Red tests for behavior the modernization has not fixed yet.
+
+Regression tests for behavior that used to be covered by strict xfails.
+"""
+
+from __future__ import annotations
+
+from helpers import combined, unwrap
+
+
+def test_diff_propagates_a_git_failure(project_factory) -> None:
+    project = project_factory()
+
+    result = project.invoke(
+        "diff",
+        "dev",
+        "project/index.html",
+        "--real",
+        env={"STUB_EXIT_GIT": "1"},
+    )
+
+    assert result.exit_code != 0
+
+
+def test_db_put_rejects_a_non_gzip_file(project_factory) -> None:
+    project = project_factory()
+
+    result = project.invoke("db", "put", "dev", "project/index.html")
+
+    assert result.exit_code != 0
+    assert "gzip" in combined(result).lower()
+
+
+def test_lando_pull_failure_is_reported(project_factory) -> None:
+    project = project_factory(server_type="lando")
+
+    result = project.invoke(
+        "db",
+        "pull",
+        "dev",
+        "--real",
+        env={
+            "STUB_EXIT_LANDO": "1",
+            "STUB_ERR_LANDO": "lando exploded\n",
+        },
+    )
+
+    assert result.exit_code != 0
+    assert "lando exploded" in combined(result)
+
+
+def test_ddev_pull_failure_is_reported(project_factory) -> None:
+    project = project_factory(server_type="ddev")
+
+    result = project.invoke(
+        "db",
+        "pull",
+        "dev",
+        "--real",
+        env={
+            "STUB_EXIT_DDEV": "1",
+            "STUB_ERR_DDEV": "ddev exploded\n",
+        },
+    )
+
+    assert result.exit_code != 0
+    assert "ddev exploded" in combined(result)
+
+
+def test_misc_settings_redacts_passwords(project_factory) -> None:
+    project = project_factory()
+
+    result = project.invoke("misc", "settings", "mysql")
+
+    assert result.exit_code == 0, combined(result)
+    assert "secret" not in combined(result)
+
+
+def test_misc_api_redacts_passwords(project_factory) -> None:
+    project = project_factory()
+
+    result = project.invoke(
+        "misc", "api", "servers", "dev", "mysql", "0", "password"
+    )
+
+    assert result.exit_code == 0, combined(result)
+    assert "secret" not in result.output
+
+
+def test_lando_pull_uses_lando(project_factory) -> None:
+    project = project_factory(server_type="lando")
+
+    result = project.invoke("db", "pull", "dev")
+
+    assert result.exit_code == 0, combined(result)
+    text = unwrap(combined(result))
+    assert "+ lando db-export" in text
+    assert "ssh " not in text
+
+
+def test_ddev_pull_uses_ddev(project_factory) -> None:
+    project = project_factory(server_type="ddev")
+
+    result = project.invoke("db", "pull", "dev")
+
+    assert result.exit_code == 0, combined(result)
+    text = unwrap(combined(result))
+    assert "+ ddev export-db" in text
+    assert "ssh " not in text
+
+
+def test_warn_prompt_is_asked_once_per_put(project_factory) -> None:
+    """Characterization: one rsync action asks one confirmation question."""
+    project = project_factory(warn=True)
+
+    result = project.invoke("file", "put", "dev", "--real", input="y\n")
+
+    assert result.exit_code == 0, combined(result)
+    assert combined(result).count("WARNING") == 1

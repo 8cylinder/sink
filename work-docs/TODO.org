@@ -1,0 +1,81 @@
+#+TITLE: Sink Todo
+
+Completed items and decisions live in MODERNIZE.plan.org and git history.
+
+* Current
+** TODO Enable required CI checks and repository security settings
+   Deferred until repository admin access is available.  The workflows
+   already exist; this is GitHub enforcement and security configuration.
+   - [ ] Require =check=, =integration (Ubuntu 20.04)=, and
+         =integration (Ubuntu 26.04)= on =master=.
+   - [ ] Require branches to be up to date and disallow bypassing.
+   - [ ] Enable Dependabot alerts and security updates.
+   - [ ] Enable secret scanning with push protection.
+   - [ ] Confirm CodeQL code scanning is active
+         (=.github/workflows/codeql.yml=).
+   - [ ] Verify with a throwaway PR that failing checks block merge.
+   - [ ] Mark the R8 task and stage done in =MODERNIZE.plan.org=.
+** TODO Harden database credential handling
+   Current method: a random =0600= MySQL option file is staged over SSH
+   stdin, referenced with =--defaults-extra-file=, quoted/escaped, and
+   removed by a remote =EXIT= trap plus a fallback cleanup command.
+
+   Remaining options, roughly strongest first:
+   - [ ] Support passwordless =auth_socket= / =unix_socket= for databases
+         on the SSH host.  Skip credential staging for those entries.
+   - [ ] Support =mysql_config_editor --login-path= as an alternative to a
+         plaintext password.
+   - [ ] Support a persistent =0600= file passed with =--defaults-file=.
+   - [ ] Consider IAM database auth, TLS client certificates, or a secrets
+         manager for managed databases.
+   - [ ] Decide how these map onto =DatabaseConfig= without pre-empting the
+         deferred schema v2 work (D6).
+   - [ ] =db pull= / =db push= use =databases[0]=.  Add a way to select an
+         entry by username or index when several are configured.
+** TODO Enable tab completion on macOS/zsh
+   =--completions= currently installs a bash-only script.  Bash 4.4 or
+   newer is required.
+
+* Future
+** MAYBE Allow use of external exclusion files
+   - Use rsync's =--exclude-from=FILE=.
+   - Consider =.gitignore= or generated per-server exclusion files such as
+     =sink-prod.exclude= and =sink-stag.exclude=.
+** MAYBE DB download details
+   Save extended information beside a dump:
+   : sink db pull --extended-info="Long descriptive text"
+   : sink db info [GZ-FILE]
+** MAYBE Custom db pull filename
+   Allow a token-based name:
+
+   | token | field       |
+   |-------+-------------|
+   | =%u=    | user        |
+   | =%n=    | db name     |
+   | =%s=    | server name |
+   | =%d=    | short date  |
+   | =%D=    | long date   |
+   | =%t=    | tag         |
+
+   Examples:
+   - =%n-%s-%d= -> =dbname-servername-20-01-30.sql.gz=
+   - =%n--%s:u--%D= -> =dbname--SERVERNAME--20-01-30-10:30:15.sql.gz=
+** MAYBE Pre-pull before put
+   List files to pull before putting files.  Useful for project config
+   files, such as a Craft =project.yaml=, that should not be overwritten
+   by the local copy.
+** MAYBE Option to upload a bashrc file and execute it when sshing
+   For locked-down servers that do not allow editing =.bashrc=.
+
+* Backlog
+  Intentionally out of scope for the 0.3.0 modernization.
+
+  | Item                             | Notes                                    |
+  |----------------------------------+------------------------------------------|
+  | External exclusion files         | MAYBE; see detailed notes above.         |
+  | DB download details              | MAYBE; save metadata beside the dump.    |
+  | Upload a bashrc for ssh sessions | MAYBE; for restricted servers.           |
+  | Custom db pull filename          | MAYBE; token-based names.                |
+  | Pre-pull before put              | MAYBE; protect project config files.     |
+  | click-option-group               | Not needed for the current command tree. |
+  | Laravel Forge plugin             | Out of scope.                            |

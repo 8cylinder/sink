@@ -1,0 +1,4 @@
++ ssh -T -p 2222 -i <CONFIG_DIR>/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=25 deploy@example.com 'umask 077; mkdir -m 700 /tmp/<CREDS_DIR> && set -C && cat > /tmp/<CREDS_FILE>'
++ pv --numeric project/dump.sql.gz | ssh -T -p 2222 -i <CONFIG_DIR>/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=25 deploy@example.com 'trap '"'"'rm -rf /tmp/<CREDS_DIR>'"'"' EXIT; gunzip -c | mysql --defaults-file=/tmp/<CREDS_FILE> demo'
+[Success (DRY RUN)] dev: sql upload complete
++ ssh -T -p 2222 -i <CONFIG_DIR>/id_rsa -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=25 deploy@example.com 'rm -rf /tmp/<CREDS_DIR>'
