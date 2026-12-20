@@ -17,6 +17,8 @@ from click import types as click_types
 
 SCRIPT_SUFFIX = ".bash"
 
+_ParamType = Any
+
 
 @dataclass
 class _OptionSpec:
@@ -26,14 +28,14 @@ class _OptionSpec:
     opts: tuple[str, ...]
     takes_value: bool
     nargs: int
-    param_type: click.ParamType[Any]
+    param_type: _ParamType
 
 
 @dataclass
 class _ArgumentSpec:
     """Completion metadata for one positional argument."""
 
-    param_type: click.ParamType[Any]
+    param_type: _ParamType
     nargs: int
 
 
@@ -469,7 +471,7 @@ def _render_positionals(
     return lines
 
 
-def _value_lines(param_type: click.ParamType[Any], indent: str) -> list[str]:
+def _value_lines(param_type: _ParamType, indent: str) -> list[str]:
     """Render completion lines for a click parameter type."""
     if isinstance(param_type, click.Choice):
         choices = " ".join(
@@ -523,9 +525,7 @@ def _directory_lines(indent: str) -> list[str]:
     ]
 
 
-def _narrow(
-    param_type: click.ParamType[Any], index: int
-) -> click.ParamType[Any]:
+def _narrow(param_type: _ParamType, index: int) -> _ParamType:
     """Return the parameter type for one tuple element."""
     if isinstance(param_type, click.Tuple) and param_type.types:
         return param_type.types[min(index, len(param_type.types) - 1)]

@@ -317,15 +317,19 @@ time.  The generated file is static; rerun =APP --completions= after changing
 commands or options.
 
 ** Destination
-Resolve the destination in this order:
-1. If =BASH_COMPLETION_USER_DIR= is set and non-empty, use its first non-empty
-   colon-separated entry.
-2. Otherwise, if =XDG_DATA_HOME= is set and non-empty, use it.
-3. Otherwise use =~/.local/share=.
+Resolve the destination in this order.  =BASH_COMPLETION_USER_DIR= is a list of
+bash-completion base directories, not XDG data directories:
 
-Append =bash-completion/completions/APP.bash=.  Expand =~=, create parent
-directories, and write the file atomically with mode =0644=.  Overwrite an
-existing file; it is generated output.
+1. If =BASH_COMPLETION_USER_DIR= has a non-empty colon-separated entry, use
+   =<entry>/completions=.
+2. Otherwise, if =XDG_DATA_HOME= is set and non-empty, use
+   =$XDG_DATA_HOME/bash-completion/completions=.
+3. Otherwise use =~/.local/share/bash-completion/completions=.
+
+Write =APP.bash= in that directory.  Expand =~=, resolve relative paths to
+absolute paths, create parent directories, and write the file atomically with
+mode =0644=.  Overwrite an existing file and remove the old unsuffixed =APP=
+file so it cannot shadow =APP.bash=; it is generated output.
 
 Use =APP.bash=, not unsuffixed =APP=.  bash-completion >= 2.18 prefers the
 =.bash= suffix and deprecates unsuffixed files.  Auto-loading therefore
@@ -386,9 +390,20 @@ The script must:
 Do not offer parent command options after a subcommand.  This matches Click's
 default behavior, where root options must appear before the subcommand.
 
+Handle bash's completion calling convention correctly.  Bash calls the
+registered root function with the command name, current word, and previous
+word as =$1=, =$2=, and =$3=.  The root function must ignore those arguments and
+scan from =COMP_WORDS[1]=.  Only internal child command functions may use =$1=
+as the index where their command line begins.  Tests that call the root
+function with no arguments hide bugs here, so always invoke it the way bash
+does.
+
 ** Implementation
-Put the generator in =src/PACKAGE/completions.py=.  Keep generation separate
-from installation so it can be tested without touching the filesystem:
+Use one identical generator implementation across apps so completion behavior
+does not drift; only the app command name, click command tree, and version
+differ.  Put the generator in =src/PACKAGE/completions.py=.  It must not import
+the CLI module.  Keep generation separate from installation so it can be
+tested without touching the filesystem:
 
 #+begin_src python
   def generate_bash(group: click.Group, prog_name: str, version: str) -> str:
@@ -413,27 +428,27 @@ Register the option on the root group with an eager callback:
   )
 #+end_src
 
-The callback must use =ctx.command= as the group, =ctx.info_name= as the
-command name, and then call =ctx.exit()=.  This lets =APP --completions= work
-without requiring the app's other options.  Do not import the CLI module from
-=completions.py=; pass the group object in to avoid import cycles.
+The callback must use =ctx.command=, =ctx.info_name= (falling back to =APP=)
+as the command name, and the installed package version, then call =ctx.exit()=.
+This lets =APP --completions= work without requiring the app's other options.
+Catch =OSError= from installation and report it as a normal Click error.  Do
+not import the CLI module from =completions.py=; pass the command object in to
+avoid import cycles.
 
 ** Bash requirements and warnings
 The generated script uses bash arrays, =compgen=, =compopt=, and
-=complete -o nosort=, so it requires bash >= 4.4.  At generation time:
-
-1. Find =bash= with =shutil.which("bash")=.
-2. If it is missing, warn on stderr and still write the file.
-3. Ask bash for =BASH_VERSINFO= and compare the major/minor version to 4.4.
-4. If it is older than 4.4, warn on stderr and still write the file.  The file
-   is still valid when sourced from a newer bash.
+=complete -o nosort=, so it requires bash >= 4.4.  The installer should find
+=bash= with =shutil.which("bash")= and warn on stderr when it is missing, while
+still writing the file.  Do not spawn =bash= to probe =BASH_VERSINFO= during
+installation; some apps restrict =subprocess= to a dedicated process-running
+module.  The script is still valid when sourced from a newer bash.
 
 Do not check the user's current shell; the option may be run from zsh or from a
 script.  Only bash is supported.
 
 On macOS, =/bin/bash= is 3.2 and the default login shell is zsh.  Document in
-both the README and the =--completions= message that macOS users need a newer
-bash (for example =brew install bash=) and that zsh is not covered.
+the README that macOS users need a newer bash (for example =brew install bash=)
+and that zsh is not covered.
 
 ** Tests
 Add =tests/test_completions.py=.  Use =tmp_path= and =monkeypatch= to set
@@ -441,40 +456,44 @@ Add =tests/test_completions.py=.  Use =tmp_path= and =monkeypatch= to set
 real home directory.
 
 Cover at least:
-- Destination precedence: =BASH_COMPLETION_USER_DIR=, then =XDG_DATA_HOME=,
-  then =~/.local/share=.
-- Creating missing parent directories and overwriting an existing file.
+- Destination precedence: =<BASH_COMPLETION_USER_DIR entry>/completions=, then
+  =$XDG_DATA_HOME/bash-completion/completions=, then =~/.local/share=.
+- Creating missing parent directories, overwriting an existing file, mode
+  =0644=, and removing a stale unsuffixed =APP= file.
 - The path is the only thing written to stdout.
-- The script passes =bash -n=.
+- The script passes =bash -n= and contains no Python/dynamic completion.
 - Subcommand completion.
 - Option and short-option completion.
-- =click.Choice= value completion.
+- =click.Choice= value completion, including ~--opt=value~.
 - Path and directory completion.
-- ~--opt=value~ completion.
 - No option completion after =--=.
 - Hidden commands and options are not suggested.
-- The old-bash warning, by mocking the version check.
+- The missing-bash warning, by mocking =shutil.which=.
 - =APP --completions= through =click.testing.CliRunner= exits 0.
 
-Run the generated script in a real bash for behavior tests, for example:
+Run the generated script in a real bash for behavior tests.  Invoke the root
+function with the same three arguments bash supplies, for example:
 
 #+begin_src bash
 source "$completion_file"
 COMP_WORDS=(APP --)
 COMP_CWORD=1
-_my_app_complete
+cur="${COMP_WORDS[COMP_CWORD]}"
+prev="${COMP_WORDS[COMP_CWORD-1]}"
+_my_app_complete APP "$cur" "$prev"
 printf '%s\n' "${COMPREPLY[@]}"
 #+end_src
 
 ** Documentation
 Document in README:
-- =APP --completions=
+- =make install-completions= and =APP --completions=
 - The path it writes and the =source= command.
 - bash >= 4.4 and bash-completion >= 2.18 for auto-loading.
 - macOS Homebrew bash and the lack of zsh support.
 
 Add =--completions= to the man page OPTIONS section and the completion path to
-FILES.  =make install= runs =APP --completions= after installing the tool.
+FILES.  =make install= runs =make install-completions= after installing the
+tool, and =install-completions= must also work on its own.
 
 * Help
 In addition to =--help=, make =-h= work for help on the root command and every
@@ -1557,3 +1576,10 @@ Rules:
 - Add =CHANGELOG.md=, =CONTRIBUTING.md=, and =SECURITY.md= when the project is
   public.
 - Do not commit generated man pages or documentation builds.
+
+** Code comments
+- All files must have module docstrings.
+- All functions other than trivial ones must have docstrings.
+- Add code comments to explain *why* something was done in parts of the code that
+  might be hard to understand otherwise.
+- Add code comments to explain non-obvious code.
