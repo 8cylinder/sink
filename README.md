@@ -140,7 +140,10 @@ source "$(sink --completions)"
 
 The script completes commands, options, choices, and file paths. Project
 server names are not completed because the script is static; type them
-manually. Regenerate after changing commands or options.
+manually. Regenerate after changing commands or options with
+`make install-completions`; `make install` runs it automatically. The script
+is written to the first `BASH_COMPLETION_USER_DIR` entry's `completions`
+directory, otherwise under the XDG data directory, as `sink.bash`.
 
 ## Documentation
 

@@ -46,7 +46,7 @@ always run.
 ## Completions
 
 ```console
-sink --completions
+make install-completions
 source "$(sink --completions)"
 ```
 

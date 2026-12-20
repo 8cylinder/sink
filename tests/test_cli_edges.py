@@ -183,8 +183,6 @@ def test_verbose_logging() -> None:
 
 
 def test_completion_helpers_cover_paths() -> None:
-    from sink.completions import _commands, generate_bash
+    from sink.completions import generate_bash
 
-    commands = list(_commands(sink))
-    assert commands
     assert "_sink_complete" in generate_bash(sink, "sink", "0.3.0")

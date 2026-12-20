@@ -68,13 +68,10 @@ def _completions_callback(
     """Install static bash completions and exit."""
     if not value or ctx.resilient_parsing:
         return
-    path = install_bash_completion(cli, "sink", _version())
-    click.echo(str(path))
-    click.echo(
-        f"To use it in this shell:\n  source {path}\n"
-        "Server names are not completed; type them manually.",
-        err=True,
-    )
+    try:
+        install_bash_completion(cli, "sink", _version())
+    except OSError as exc:
+        raise click.ClickException(str(exc)) from exc
     ctx.exit()
 
 
