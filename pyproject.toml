@@ -40,7 +40,7 @@ dev = [
   "sphinx>=8",
   "myst-parser>=5.2.1",
   "furo>=2024",
-  "sphinx-click>=6",
+  "sphinx-click>=6.3.0",
   "sphinx-autobuild>=2024",
 ]
 
